@@ -156,11 +156,13 @@ jobs:
           echo "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f  .validation/tokenizer.json" | sha256sum --check --status
           echo "OK: pinned tokenizer verified."
 
-      # Unit tests + screenshot verification (Roborazzi compares against
-      # committed baselines in app/src/test/resources/roborazzi).
+      # Unit tests + SCREENSHOT GATE. verifyRoborazziDebug asserts the Compose
+      # previews against the committed baselines in
+      # app/src/test/resources/roborazzi; bare testDebugUnitTest only captures
+      # and NEVER fails on drift.
       # laya.validationDir defaults to <repo root>/.validation (fetched above).
       - name: Unit + screenshot tests
-        run: ./gradlew testDebugUnitTest --no-daemon --no-configuration-cache
+        run: ./gradlew verifyRoborazziDebug --no-daemon --no-configuration-cache
 
       - name: Build debug APK
         # Debug APK is signed with the committed app/debug.keystore
