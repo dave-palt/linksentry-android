@@ -93,13 +93,17 @@ clear, count.
 source manifest, no INTERNET in the merged manifest via
 `processDebugMainManifest`, no `WebView|CustomTabsIntent|HttpClient|
 openConnection` in the main sourceset — one named check row per rule),
-lint job (spotless + lintDebug) and build job (testDebugUnitTest,
+lint job (spotless + lintDebug) and build job (verifyRoborazziDebug —
+unit tests + screenshot gate against the committed baselines; bare
+`testDebugUnitTest` only captures and never asserts,
 assembleDebug, APK artifact, dev pre-release on push). PRs targeting
 `main` also run the checks.
 
 `prod-build.yml` (push → main with `paths-ignore` for docs/README/workflow-only changes, or manual dispatch): **security** job
 first (same three guardrails, `processReleaseMainManifest`; blocks the
-signed build), then the build job which reads `versionName` from
+signed build), then the build job (fetches the pinned Laya tokenizer +
+runs `verifyRoborazziDebug` so the parity and screenshot gates actually
+assert on release builds) which reads `versionName` from
 `app/build.gradle.kts`, decodes the signing keystore from the
 `SIGNING_KEYSTORE_BASE64` secret, runs unit tests, builds signed
 `bundleRelease` + `assembleRelease`, uploads AAB/APK artifacts (90 days), and
