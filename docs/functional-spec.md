@@ -63,8 +63,14 @@ preview showing the exact effective URL (raw or cleaned) under a row of
 three aligned inline toggles: **Open cleaned link**, **Enforce HTTPS**
 (http links only — upgrades the URL before opening) and **Keep out of
 history** (per-link opt-out; demo links are pre-checked and locked).
-Copy URL / Copy cleaned URL / Share ride the handler list as pseudo
-entries (distinct icons). Tapping a handler opens that app via an
+Copy URL / Copy cleaned URL / Share / **Open in custom tab** ride the
+handler list as pseudo
+entries (distinct icons). "Open in custom tab" launches the URL as a themed
+custom tab in the provider browser chosen under Settings → "Custom tab
+browser" (default: the top-ranked browser); launches stay **explicit**
+(component set — never an implicit VIEW, which would loop back into
+LinkSentry), and browsers without custom-tab support just open a normal
+tab. Tapping a handler opens that app via an
 **explicit** intent (component set), then closes LinkSentry (see F1).
 DANGER links hide the handler
 list behind the danger gate (F6). The "Open with" header row carries
@@ -105,6 +111,9 @@ banner with fake rows.
 - Retention: 1 / 7 / 30 days, or Forever (default 1 month).
 - Theme: System / Light / Dark (default System).
 - Handler layout: List / Grid.
+- **Custom tab browser** — which browser provides "Open in custom tab"
+  (default: Default browser). Browsers without custom-tab support fall back
+  to a normal tab.
 - **Custom tracking params** — teach LinkSentry your own params (comma or
   newline separated); they're stripped in the cleaned URL and flagged in the
   breakdown like built-in trackers. Managed under Settings.

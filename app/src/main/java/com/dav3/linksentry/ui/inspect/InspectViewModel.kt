@@ -364,7 +364,7 @@ class InspectViewModel @Inject constructor(
             notice("Demo: would open in " + app.label + (if (app.isBrowser) " (browser)" else ""))
             return
         }
-        // Pseudo entries (copy/share actions) never launch an app.
+        // Pseudo entries (copy/share/custom-tab actions) are not real apps.
         when (app.packageName) {
             PseudoHandler.COPY -> {
                 copyUrl()
@@ -376,6 +376,10 @@ class InspectViewModel @Inject constructor(
             }
             PseudoHandler.SHARE -> {
                 share()
+                return
+            }
+            PseudoHandler.CUSTOM_TAB -> {
+                openInCustomTab()
                 return
             }
         }
@@ -393,7 +397,11 @@ class InspectViewModel @Inject constructor(
         if (state !is InspectUiState.Inspect) return
         val app = state.confirmApp ?: return
         _uiState.value = state.copy(confirmApp = null, dangerGate = false)
-        launchAndRecord(state, app)
+        if (app.packageName == PseudoHandler.CUSTOM_TAB) {
+            launchCustomTab(state)
+        } else {
+            launchAndRecord(state, app)
+        }
         if (remember) {
             viewModelScope.launch {
                 val dangerIds = state.verdict.signals
@@ -518,6 +526,62 @@ class InspectViewModel @Inject constructor(
             handlerPrefs.recordUse(HandlerRanker.pseudoKey(state.facts.host), PseudoHandler.COPY)
             if (shouldRecord(state)) {
                 history.record(state.url, state.facts.host, state.verdict.worst, HistoryAction.COPIED)
+            }
+        }
+    }
+
+    /**
+     * "Open in custom tab" pseudo entry: the provider browser renders the
+     * URL in an app-styled themed sheet. Provider comes from Settings
+     * (null = top-ranked browser); launches stay explicit-component, never
+     * implicit VIEW (loop-back guard).
+     */
+    fun openInCustomTab() {
+        val state = _uiState.value
+        if (state !is InspectUiState.Inspect) return
+        if (state.tour != null) {
+            notice("Demo: the link would open in a custom tab")
+            return
+        }
+        if (state.dangerGate) {
+            _uiState.value = state.copy(confirmApp = customTabEntry())
+            return
+        }
+        launchCustomTab(state)
+    }
+
+    private fun customTabEntry(): HandlerApp = HandlerApp(PseudoHandler.CUSTOM_TAB, "", "Open in custom tab", isBrowser = false, icon = null)
+
+    private fun launchCustomTab(state: InspectUiState.Inspect) {
+        viewModelScope.launch {
+            val providerPkg = settingsRepo.settings.first().customTabProviderPackage
+            val browsers = state.handlers.filter { it.isBrowser }
+            val app = if (providerPkg != null) {
+                browsers.firstOrNull { it.packageName == providerPkg }
+                    // Chosen browser uninstalled: fall back to the default.
+                    ?: browsers.firstOrNull()
+            } else {
+                browsers.firstOrNull()
+            }
+            if (app == null) {
+                notice("No browser available for a custom tab")
+                return@launch
+            }
+            val target = effectiveUrl(state)
+            if (!actions.openInCustomTab(app, target)) {
+                notice("Couldn't open the custom tab")
+                return@launch
+            }
+            handlerPrefs.recordUse(HandlerRanker.pseudoKey(state.facts.host), PseudoHandler.CUSTOM_TAB)
+            if (shouldRecord(state)) {
+                history.record(state.url, state.facts.host, state.verdict.worst, HistoryAction.OPENED_CUSTOM_TAB)
+            }
+            // Same auto-close contract as a regular handler launch.
+            val settingsNow = settingsRepo.settings.first()
+            if (settingsNow.autoCloseOnOpen) {
+                _closeRequests.value++
+            } else {
+                clearOnPause = shouldRecord(state) && settingsNow.recordHistory
             }
         }
     }
@@ -670,6 +734,7 @@ class InspectViewModel @Inject constructor(
             HandlerApp(PseudoHandler.COPY, "", "Copy link", isBrowser = false, icon = null),
             HandlerApp(PseudoHandler.COPY_CLEANED, "", "Copy cleaned link", isBrowser = false, icon = null),
             HandlerApp(PseudoHandler.SHARE, "", "Share link", isBrowser = false, icon = null),
+            HandlerApp(PseudoHandler.CUSTOM_TAB, "", "Open in custom tab", isBrowser = false, icon = null),
         )
         return if (pseudoPkg != null && copyEntries.any { it.packageName == pseudoPkg }) {
             listOf(copyEntries.first { it.packageName == pseudoPkg }) +

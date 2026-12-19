@@ -49,4 +49,27 @@ class LinkActionsTest {
         val started = Shadows.shadowOf(app).nextStartedActivity
         assertNotNull(started)
     }
+
+    @Test
+    fun `custom tab intent keeps explicit component and adds styling extras`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val actions = AndroidLinkActions(context)
+        actions.openInCustomTab(handler, "https://example.com/x")
+        val application = context.applicationContext as android.app.Application
+        val intent = Shadows.shadowOf(application).nextStartedActivity
+        assertNotNull(intent)
+        // Explicit component launch — never an implicit VIEW (loop-back guard).
+        assertEquals("com.android.chrome", intent.component?.packageName)
+        assertEquals("https://example.com/x", intent.dataString)
+        // Sessionless custom tab: SESSION extra present with a null binder.
+        assertTrue(intent.hasExtra("android.support.customtabs.extra.SESSION"))
+        assertEquals(
+            context.getColor(com.dav3.linksentry.R.color.ic_launcher_background),
+            intent.getIntExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0),
+        )
+        assertTrue(intent.getBooleanExtra("android.support.customtabs.extra.SHOW_TITLE", false))
+        // 0 = follow the device theme.
+        assertEquals(0, intent.getIntExtra("android.support.customtabs.extra.COLOR_SCHEME", -1))
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
 }

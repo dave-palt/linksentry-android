@@ -12,9 +12,20 @@ Compose + Hilt. GitHub: `dave-palt/linksentry`.
 ## The One Rule
 
 **LinkSentry never gains network capability.** No `INTERNET` permission, no
-WebView/Custom Tabs/HTTP client dependency, ever. CI fails the build if any
-appears. If a feature seems to need the network, it does not belong in this
-app.
+WebView/HTTP client/browser-library dependency, ever. CI fails the build if
+any appears. If a feature seems to need the network, it does not belong in
+this app.
+
+**Custom-tab delegation (sanctioned 2026-12):** opening links as themed
+custom tabs via sessionless intent extras (`android.support.customtabs.*`
+namespace, hand-rolled in `LinkActions.addCustomTabExtras`) is allowed — the
+provider browser renders everything in its own process, so the app process
+stays network-free and permission-free. Still forbidden forever: WebView,
+`androidx.browser`/`androidx.webkit` or any browser/HTTP library (the CI
+`CustomTabsIntent` token grep is the library marker), remote fetches of any
+kind. Custom-tab launches must keep the explicit-component rule
+(`buildOpenIntent`) — never fire an implicit VIEW, or default-browser
+LinkSentry loops back into itself.
 
 ## Build
 

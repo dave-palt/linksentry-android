@@ -19,6 +19,10 @@ leaking a URL, or phoning home. This is enforced in CI.
 
 - **Default-browser interception** — set LinkSentry as your browser; every
   http/https tap opens the Inspect screen instead of a page.
+- **Open in custom tab** — launch the link as a themed, app-styled browser
+  sheet (Android custom tab) from the handler list, with a Settings picker
+  for which browser provides it. Zero permissions still: the browser renders,
+  LinkSentry never loads anything.
 - **URL risk signals (local, no cloud):** embedded credentials
   (`http://google.com@evil.com`), IP-literal hosts, non-standard ports,
   punycode/homograph hosts, URL shorteners, tracking parameters

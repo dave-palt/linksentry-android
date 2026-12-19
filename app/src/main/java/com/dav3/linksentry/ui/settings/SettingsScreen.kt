@@ -2,6 +2,7 @@ package com.dav3.linksentry.ui.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -25,12 +27,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dav3.linksentry.domain.model.AppSettings
+import com.dav3.linksentry.domain.model.HandlerApp
 import com.dav3.linksentry.domain.model.ThemeMode
 import com.dav3.linksentry.domain.repository.SettingsRepository
 import com.dav3.linksentry.domain.system.BrowserRoleChecker
@@ -45,6 +51,7 @@ import com.dav3.linksentry.domain.system.LinkActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +66,7 @@ class SettingsViewModel @Inject constructor(
     private val demoRepo: com.dav3.linksentry.domain.repository.DemoRepository,
     private val layaStore: com.dav3.linksentry.data.laya.LayaModelStore,
     private val layaRuntime: com.dav3.linksentry.domain.laya.LayaRuntime,
+    private val resolver: com.dav3.linksentry.domain.system.HandlerResolver,
 ) : ViewModel() {
 
     /** First-open tip; null until the flag is read. */
@@ -72,6 +80,9 @@ class SettingsViewModel @Inject constructor(
             demoTip.value = !demoRepo.isSeen(com.dav3.linksentry.domain.repository.DemoKey.SETTINGS)
         }
         refreshLaya()
+        // Warm the all-apps cache so the custom-tab picker has browsers even
+        // when the user never opened Inspect this session.
+        viewModelScope.launch { resolver.warmAllAppsCache() }
     }
 
     /** Re-reads the model bundle state from disk. */
@@ -135,6 +146,11 @@ class SettingsViewModel @Inject constructor(
     val settings = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
 
+    /** Browsers available as custom-tab providers (empty until cache warms). */
+    val browsers = resolver.allAppsCache
+        .map { apps -> apps.filter { it.isBrowser } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     /** Stored danger overrides ("don't warn again") for the list view. */
     val dangerOverrides = dangerOverridesRepo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -167,6 +183,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setOpenCleaned(enabled) }
     }
 
+    /** Chooses the browser that provides custom-tab opens (null = default). */
+    fun setCustomTabProvider(pkg: String?) {
+        viewModelScope.launch { repository.setCustomTabProvider(pkg) }
+    }
+
     fun setAutoCloseOnOpen(enabled: Boolean) {
         viewModelScope.launch { repository.setAutoCloseOnOpen(enabled) }
     }
@@ -184,6 +205,7 @@ fun SettingsScreen(
     val overrides by viewModel.dangerOverrides.collectAsState()
     val demoTip by viewModel.demoTip.collectAsState()
     val layaUi by viewModel.layaUi.collectAsState()
+    val browsers by viewModel.browsers.collectAsState()
     val layaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris -> viewModel.importLayaModel(uris) }
@@ -204,6 +226,8 @@ fun SettingsScreen(
         onSetOpenCleaned = viewModel::setOpenCleaned,
         onSetAutoCloseOnOpen = viewModel::setAutoCloseOnOpen,
         onResetSorting = viewModel::resetHandlerSorting,
+        browsers = browsers,
+        onSetCustomTabProvider = viewModel::setCustomTabProvider,
         dangerOverrides = overrides,
         onRevokeOverride = viewModel::revokeOverride,
         laya = layaUi,
@@ -233,6 +257,8 @@ fun SettingsContent(
     onSetOpenCleaned: (Boolean) -> Unit = {},
     onSetAutoCloseOnOpen: (Boolean) -> Unit = {},
     onResetSorting: () -> Unit = {},
+    browsers: List<HandlerApp> = emptyList(),
+    onSetCustomTabProvider: (String?) -> Unit = {},
     dangerOverrides: List<com.dav3.linksentry.domain.model.DangerOverride> = emptyList(),
     onRevokeOverride: (com.dav3.linksentry.domain.model.DangerOverride) -> Unit = {},
     laya: LayaSettingsUi = LayaSettingsUi(),
@@ -351,6 +377,63 @@ fun SettingsContent(
                 )
             }
             Switch(checked = settings.openCleaned, onCheckedChange = onSetOpenCleaned)
+        }
+
+        // ---- Custom tab: which browser provides the themed sheet ----
+        val showProviderPicker = remember { mutableStateOf(false) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { showProviderPicker.value = true },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Custom tab browser", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Used by \"Open in custom tab\" in the handler list. Browsers " +
+                        "without custom-tab support just open a normal tab.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                browsers.firstOrNull { it.packageName == settings.customTabProviderPackage }?.label
+                    ?: "Default browser",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (showProviderPicker.value) {
+            AlertDialog(
+                onDismissRequest = { showProviderPicker.value = false },
+                title = { Text("Custom tab browser") },
+                text = {
+                    Column {
+                        ProviderOption(
+                            label = "Default browser",
+                            selected = settings.customTabProviderPackage == null,
+                            onClick = {
+                                onSetCustomTabProvider(null)
+                                showProviderPicker.value = false
+                            },
+                        )
+                        browsers.forEach { app ->
+                            ProviderOption(
+                                label = app.label,
+                                selected = settings.customTabProviderPackage == app.packageName,
+                                onClick = {
+                                    onSetCustomTabProvider(app.packageName)
+                                    showProviderPicker.value = false
+                                },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showProviderPicker.value = false }) { Text("Cancel") }
+                },
+            )
         }
 
         Row(
@@ -472,6 +555,24 @@ data class LayaSettingsUi(
     val busy: Boolean = false,
     val message: String? = null,
 )
+
+/** One radio row of the custom-tab provider picker dialog. */
+@Composable
+private fun ProviderOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
 
 /**
  * "AI link verdict" section: import the optional on-device model, toggle

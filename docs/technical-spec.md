@@ -7,11 +7,17 @@ Room 2.8.4 · DataStore 1.1.1 · Navigation-Compose 2.8.5 · Timber 5.0.1 ·
 JUnit4 + Robolectric 4.17-beta-2 (+ Turbine, coroutines-test) · Spotless/ktlint 1.4.1.
 minSdk 26 · compile/targetSdk 37 · Java 17 · versionCode = epoch seconds.
 
-Deliberately absent (never add): INTERNET permission, WebView, Custom Tabs,
-Retrofit/OkHttp, Coil, WorkManager. Enforced by CI guardrails
+Deliberately absent (never add): INTERNET permission, WebView, browser/HTTP
+library dependencies (androidx.browser, androidx.webkit, Retrofit/OkHttp,
+Coil), WorkManager. Enforced by CI guardrails
 (`dev-build.yml`): source manifest must declare zero `uses-permission`;
 merged manifest must not contain `android.permission.INTERNET`; main
-sourceset must not reference `WebView|CustomTabsIntent|HttpClient|openConnection`.
+sourceset must not reference `WebView|CustomTabsIntent|HttpClient|openConnection`
+(the Custom Tabs token stays banned as a library marker). Custom-tab *opens*
+are allowed without any dependency: `LinkActions.openInCustomTab` puts the
+frozen `android.support.customtabs.extra.*` extras (SESSION present with a
+null binder, TOOLBAR_COLOR, SHOW_TITLE, COLOR_SCHEME) on the same explicit
+VIEW intent — the provider browser renders in its own process.
 
 ## Package layout
 

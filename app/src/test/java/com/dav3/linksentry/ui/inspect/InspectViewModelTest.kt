@@ -85,13 +85,20 @@ class InspectViewModelTest {
 
     private class FakeLinkActions : LinkActions {
         val opened = mutableListOf<Pair<HandlerApp, String>>()
-        val copied = mutableListOf<String>()
+        val customTabs = mutableListOf<Pair<HandlerApp, String>>()
+        var failCustomTabs = false
+        var copied = mutableListOf<String>()
         var shared: String? = null
         var settingsOpened = false
         var failOpens = false
         override fun openWith(app: HandlerApp, url: String): Boolean {
             if (failOpens) return false
             opened.add(app to url)
+            return true
+        }
+        override fun openInCustomTab(app: HandlerApp, url: String): Boolean {
+            if (failCustomTabs) return false
+            customTabs.add(app to url)
             return true
         }
         override fun share(url: String) {
@@ -140,6 +147,10 @@ class InspectViewModelTest {
 
         override suspend fun setLayaVerdictEnabled(enabled: Boolean) {
             settings.value = settings.value.copy(layaVerdictEnabled = enabled)
+        }
+
+        override suspend fun setCustomTabProvider(pkg: String?) {
+            settings.value = settings.value.copy(customTabProviderPackage = pkg)
         }
 
         private val customTracking = mutableSetOf<String>()
@@ -306,6 +317,52 @@ class InspectViewModelTest {
     }
 
     @Test
+    fun `custom tab opens in the top-ranked browser and records history`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.submitText("https://normal.com/a")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.openInCustomTab()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, actions.customTabs.size)
+        assertEquals(chrome.packageName, actions.customTabs.last().first.packageName)
+        assertEquals("https://normal.com/a", actions.customTabs.last().second)
+        assertTrue(history.records.any { it.third == HistoryAction.OPENED_CUSTOM_TAB && it.first == "https://normal.com/a" })
+    }
+
+    @Test
+    fun `custom tab uses the settings provider when set`() = runTest(dispatcher) {
+        val firefox = HandlerApp(
+            packageName = "org.mozilla.firefox",
+            activityName = "firefox.App",
+            label = "Firefox",
+            isBrowser = true,
+        )
+        resolver.apps = listOf(chrome, firefox, youtube)
+        settingsRepo = FakeSettings(AppSettings(customTabProviderPackage = "org.mozilla.firefox"))
+        history = FakeHistory(settingsRepo)
+        val vm = vm()
+        vm.submitText("https://normal.com/a")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.openInCustomTab()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("org.mozilla.firefox", actions.customTabs.single().first.packageName)
+    }
+
+    @Test
+    fun `custom tab respects the danger gate`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.submitText("http://user@evil.com/x")
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.openInCustomTab()
+        val st = vm.uiState.value as InspectUiState.Inspect
+        assertNotNull(st.confirmApp)
+        assertEquals(0, actions.customTabs.size)
+        vm.confirmOpen(false)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, actions.customTabs.size)
+    }
+
+    @Test
     fun initial_state_is_Manual() = runTest(dispatcher) {
         val vm = vm()
         dispatcher.scheduler.advanceUntilIdle()
@@ -322,10 +379,10 @@ class InspectViewModelTest {
         state as InspectUiState.Inspect
         assertEquals("evil.com", state.facts.host)
         assertEquals(Severity.DANGER, state.verdict.worst)
-        // 2 real handlers + 3 pseudo entries (copy, copy-cleaned, share).
-        assertEquals(5, state.handlers.size)
+        // 2 real handlers + 4 pseudo entries (copy, copy-cleaned, share, custom tab).
+        assertEquals(6, state.handlers.size)
         assertEquals(
-            listOf("@copy", "@copy-cleaned", "@share"),
+            listOf("@copy", "@copy-cleaned", "@share", "@custom-tab"),
             state.handlers.map { it.packageName }.filter { it.startsWith("@") },
         )
         assertEquals(1, history.records.size)
