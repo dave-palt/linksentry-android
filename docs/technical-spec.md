@@ -102,7 +102,8 @@ openConnection` in the main sourceset — one named check row per rule),
 lint job (spotless + lintDebug) and build job (verifyRoborazziDebug —
 unit tests + screenshot gate against the committed baselines; bare
 `testDebugUnitTest` only captures and never asserts,
-assembleDebug, APK artifact, dev pre-release on push). PRs targeting
+assembleDebug, debug APK artifact + dev pre-release asset named
+`LinkSentry-v<version>-<shortsha>-debug.apk`, dev pre-release on push). PRs targeting
 `main` also run the checks.
 
 `prod-build.yml` (push → main with `paths-ignore` for docs/README/workflow-only changes, or manual dispatch): **security** job

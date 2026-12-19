@@ -169,11 +169,19 @@ jobs:
         # (same key locally and in CI) so the two are interchangeable.
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Name debug APK (app + version + commit)
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          NAMED="LinkSentry-v${VERSION}-${GITHUB_SHA::7}-debug.apk"
+          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$NAMED"
+          echo "APK_NAME=$NAMED" >> "$GITHUB_ENV"
+          echo "Named: $NAMED"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: linksentry-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/${{ env.APK_NAME }}
           retention-days: 14
 
       - name: Publish dev pre-release
@@ -192,7 +200,7 @@ jobs:
 
           Install at your own risk. Not a stable release." \
             --prerelease \
-            app/build/outputs/apk/debug/*.apk
+            "app/build/outputs/apk/debug/${APK_NAME}"
 
       - name: Delete old dev pre-releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
