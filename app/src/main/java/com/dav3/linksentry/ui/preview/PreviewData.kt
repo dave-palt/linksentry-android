@@ -74,6 +74,8 @@ class FakeSettingsRepo(initial: AppSettings = AppSettings()) : SettingsRepositor
     override suspend fun unexcludeUrlFromHistory(url: String) = Unit
 
     override suspend fun setLayaVerdictEnabled(enabled: Boolean) = Unit
+
+    override suspend fun setCustomTabProvider(pkg: String?) = Unit
 }
 
 class FakeRoleChecker(private val isDefault: Boolean = true) : BrowserRoleChecker {
@@ -82,6 +84,8 @@ class FakeRoleChecker(private val isDefault: Boolean = true) : BrowserRoleChecke
 
 object NoopLinkActions : LinkActions {
     override fun openWith(app: HandlerApp, url: String) = true
+
+    override fun openInCustomTab(app: HandlerApp, url: String) = true
 
     override fun copy(text: String) = Unit
 
@@ -121,7 +125,25 @@ fun previewSettingsViewModel(
     FakeDemoRepo(),
     layaStore,
     FakeLayaRuntime(),
+    FakeHandlerResolver(),
 )
+
+/** Minimal resolver fake for preview ViewModels (empty all-apps cache). */
+class FakeHandlerResolver(private val allApps: List<HandlerApp> = emptyList()) : com.dav3.linksentry.domain.system.HandlerResolver {
+    private val cache = kotlinx.coroutines.flow.MutableStateFlow(allApps)
+
+    override val allAppsCache: kotlinx.coroutines.flow.StateFlow<List<HandlerApp>> = cache
+
+    override suspend fun resolve(uri: android.net.Uri) = emptyList<HandlerApp>()
+
+    override suspend fun allLaunchableApps() = cache.value
+
+    override suspend fun warmAllAppsCache() = Unit
+
+    override suspend fun refreshAllAppsCache() {
+        cache.value = allApps
+    }
+}
 
 class FakeDangerOverrides : com.dav3.linksentry.domain.repository.DangerOverridesRepository {
     override fun observeAll() = kotlinx.coroutines.flow.MutableStateFlow(

@@ -100,11 +100,16 @@ class HistoryAndSettingsTest {
         repo.setRetentionDays(null)
         repo.setTheme(ThemeMode.DARK)
         repo.setHandlerLayout(com.dav3.linksentry.domain.model.HandlerLayout.GRID)
+        repo.setCustomTabProvider("org.mozilla.firefox")
         s = repo.settings.first()
         assertEquals(false, s.recordHistory)
         assertEquals(null, s.retentionDays)
         assertEquals(ThemeMode.DARK, s.theme)
         assertEquals(com.dav3.linksentry.domain.model.HandlerLayout.GRID, s.handlerLayout)
+        assertEquals("org.mozilla.firefox", s.customTabProviderPackage)
+        // Blank persists back to null (default browser).
+        repo.setCustomTabProvider(null)
+        assertEquals(null, repo.settings.first().customTabProviderPackage)
     }
 
     // ---------- fakes ----------
@@ -165,6 +170,10 @@ class HistoryAndSettingsTest {
 
         override suspend fun setLayaVerdictEnabled(enabled: Boolean) {
             s = s.copy(layaVerdictEnabled = enabled)
+        }
+
+        override suspend fun setCustomTabProvider(pkg: String?) {
+            s = s.copy(customTabProviderPackage = pkg)
         }
 
         override suspend fun setTheme(mode: ThemeMode) {

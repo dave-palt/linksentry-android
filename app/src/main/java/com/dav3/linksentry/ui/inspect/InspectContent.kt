@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
@@ -1571,6 +1572,7 @@ private fun AppIcon(app: HandlerApp, size: androidx.compose.ui.unit.Dp = 34.dp) 
         PseudoHandler.COPY -> Icons.Filled.ContentCopy to MaterialTheme.colorScheme.secondaryContainer
         PseudoHandler.COPY_CLEANED -> Icons.Filled.CleaningServices to MaterialTheme.colorScheme.secondaryContainer
         PseudoHandler.SHARE -> Icons.Filled.Share to MaterialTheme.colorScheme.secondaryContainer
+        PseudoHandler.CUSTOM_TAB -> Icons.AutoMirrored.Filled.OpenInNew to MaterialTheme.colorScheme.secondaryContainer
         else -> null to null
     }
     if (app.icon != null) {

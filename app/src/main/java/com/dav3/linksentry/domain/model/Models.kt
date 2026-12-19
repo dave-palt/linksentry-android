@@ -79,6 +79,7 @@ data class HandlerApp(
 /** What the user did with an inspected link (history record). */
 enum class HistoryAction {
     OPENED_WITH,
+    OPENED_CUSTOM_TAB,
     COPIED,
     COPIED_CLEANED,
     SHARED,
@@ -154,6 +155,7 @@ object PseudoHandler {
     const val COPY = "@copy"
     const val COPY_CLEANED = "@copy-cleaned"
     const val SHARE = "@share"
+    const val CUSTOM_TAB = "@custom-tab"
 }
 
 /** Identity of a danger-override the user granted (never re-warn). */
@@ -187,4 +189,6 @@ data class AppSettings(
     val historyExclusions: Set<String> = emptySet(),
     /** On-device Laya malicious-content verdicts (opt-in feature). */
     val layaVerdictEnabled: Boolean = true,
+    /** Browser package that provides custom-tab opens; null = default browser. */
+    val customTabProviderPackage: String? = null,
 )

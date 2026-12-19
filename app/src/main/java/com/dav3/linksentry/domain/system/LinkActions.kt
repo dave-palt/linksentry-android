@@ -20,6 +20,15 @@ interface LinkActions {
     /** Launch the chosen app for the URL via an EXPLICIT intent. */
     fun openWith(app: HandlerApp, url: String): Boolean
 
+    /**
+     * Open the URL in the chosen browser as a themed custom tab (app-styled
+     * sheet). Same EXPLICIT-component launch as [openWith], plus custom-tab
+     * styling extras — the provider browser renders everything; LinkSentry's
+     * process stays network-free. Browsers without custom-tab support open a
+     * normal tab.
+     */
+    fun openInCustomTab(app: HandlerApp, url: String): Boolean
+
     fun share(url: String)
 
     fun copy(text: String)
@@ -39,6 +48,20 @@ class AndroidLinkActions @Inject constructor(
             true
         } catch (e: android.content.ActivityNotFoundException) {
             Timber.w(e, "Handler %s no longer available", app.packageName)
+            false
+        }
+    }
+
+    override fun openInCustomTab(app: HandlerApp, url: String): Boolean {
+        // Toolbar tinted like the app surface; day/night resolved by the
+        // resource system (values-night).
+        val toolbarColor = context.getColor(com.dav3.linksentry.R.color.ic_launcher_background)
+        val intent = buildOpenIntent(app, url).apply { addCustomTabExtras(toolbarColor) }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: android.content.ActivityNotFoundException) {
+            Timber.w(e, "Custom-tab provider %s no longer available", app.packageName)
             false
         }
     }
@@ -71,6 +94,26 @@ class AndroidLinkActions @Inject constructor(
         fun buildOpenIntent(app: HandlerApp, url: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             setClassName(app.packageName, app.activityName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        /**
+         * Sessionless custom-tab styling on the plain VIEW intent, using the
+         * frozen android.support.customtabs extra namespace. No browser
+         * library is linked: the extras are documented public API of the
+         * custom-tab protocol. The SESSION extra must be present even with a
+         * null binder for the browser to use custom-tab chrome; browsers
+         * without support ignore the extras and open a normal tab. All
+         * rendering happens in the provider browser's process — LinkSentry's
+         * process stays network-free.
+         */
+        fun Intent.addCustomTabExtras(toolbarColor: Int) {
+            val extras = android.os.Bundle().apply {
+                putBinder("android.support.customtabs.extra.SESSION", null)
+                putInt("android.support.customtabs.extra.TOOLBAR_COLOR", toolbarColor)
+                putBoolean("android.support.customtabs.extra.SHOW_TITLE", true)
+                putInt("android.support.customtabs.extra.COLOR_SCHEME", 0) // 0 = follow device theme
+            }
+            putExtras(extras)
         }
     }
 }

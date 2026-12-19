@@ -33,4 +33,7 @@ interface SettingsRepository {
 
     /** Toggle the on-device Laya malicious-content verdict feature. */
     suspend fun setLayaVerdictEnabled(enabled: Boolean)
+
+    /** Browser package used by "open in custom tab"; null = default browser. */
+    suspend fun setCustomTabProvider(pkg: String?)
 }

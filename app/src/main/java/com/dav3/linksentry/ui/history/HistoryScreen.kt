@@ -117,7 +117,7 @@ class HistoryViewModel @Inject constructor(
             HistoryAction.COPIED -> actions.copy(record.url)
             HistoryAction.COPIED_CLEANED -> actions.copy(UrlAnalyzer.cleanedUrl(UrlAnalyzer.analyze(record.url).facts))
             HistoryAction.SHARED -> actions.share(record.url)
-            HistoryAction.INSPECTED, HistoryAction.OPENED_WITH -> Unit
+            HistoryAction.INSPECTED, HistoryAction.OPENED_WITH, HistoryAction.OPENED_CUSTOM_TAB -> Unit
         }
     }
 
@@ -427,7 +427,10 @@ private fun HistoryRow(
                 // Quick repeat of what the user last did (copy/share) — shown
                 // for every copy/share record now, INSPECTED/OPENED_WITH rows
                 // rely on the row tap (re-inspect) + last-app icon instead.
-                if (record.action != HistoryAction.INSPECTED && record.action != HistoryAction.OPENED_WITH) {
+                if (record.action != HistoryAction.INSPECTED &&
+                    record.action != HistoryAction.OPENED_WITH &&
+                    record.action != HistoryAction.OPENED_CUSTOM_TAB
+                ) {
                     TextButton(onClick = { onRepeatAction(record) }) {
                         Text(
                             when (record.action) {
@@ -516,6 +519,7 @@ private fun Severity.colorOrNull(): androidx.compose.ui.graphics.Color? = when (
 
 private fun HistoryAction.label(): String = when (this) {
     HistoryAction.OPENED_WITH -> "Opened"
+    HistoryAction.OPENED_CUSTOM_TAB -> "Opened (tab)"
     HistoryAction.COPIED -> "Copied"
     HistoryAction.COPIED_CLEANED -> "Copied (clean)"
     HistoryAction.SHARED -> "Shared"

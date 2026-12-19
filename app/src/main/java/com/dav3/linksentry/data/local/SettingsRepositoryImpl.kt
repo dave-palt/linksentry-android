@@ -29,6 +29,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val CUSTOM_TRACKING = stringPreferencesKey("custom_tracking_params")
         val HISTORY_EXCLUSIONS = stringPreferencesKey("history_exclusions")
         val LAYA_VERDICT_ENABLED = booleanPreferencesKey("laya_verdict_enabled")
+        val CUSTOM_TAB_PROVIDER = stringPreferencesKey("custom_tab_provider")
     }
 
     private val dataStore = context.appDataStore
@@ -54,6 +55,8 @@ class SettingsRepositoryImpl @Inject constructor(
             historyExclusions = (p[Keys.HISTORY_EXCLUSIONS] ?: "")
                 .split("\n").filter { it.isNotBlank() }.toSet(),
             layaVerdictEnabled = p[Keys.LAYA_VERDICT_ENABLED] ?: true,
+            // Blank string is how null (default browser) is persisted.
+            customTabProviderPackage = p[Keys.CUSTOM_TAB_PROVIDER]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -106,6 +109,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setLayaVerdictEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.LAYA_VERDICT_ENABLED] = enabled }
+    }
+
+    override suspend fun setCustomTabProvider(pkg: String?) {
+        dataStore.edit { it[Keys.CUSTOM_TAB_PROVIDER] = pkg.orEmpty() }
     }
 
     override suspend fun excludeUrlFromHistory(url: String) {

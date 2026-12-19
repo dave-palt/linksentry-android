@@ -128,6 +128,12 @@ data object DemoTour {
             label = "Share link",
             isBrowser = false,
         ),
+        HandlerApp(
+            packageName = PseudoHandler.CUSTOM_TAB,
+            activityName = "",
+            label = "Open in custom tab",
+            isBrowser = false,
+        ),
     )
 
     /** Fake history rows for the first-open History demo. */

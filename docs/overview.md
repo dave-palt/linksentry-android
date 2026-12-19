@@ -19,7 +19,10 @@ to an installed app of their choice via an explicit intent.
 
 ## Non-goals
 
-- Rendering web content of any kind (no WebView, no Custom Tabs).
+- Rendering web content in LinkSentry's own process (no WebView, no browser
+  or HTTP libraries). Custom-tab *delegation* is allowed: opening a themed
+  browser sheet via sessionless intent extras — the provider browser renders
+  everything in its own process and the app stays network-free.
 - Cloud lookups: URL blocklists, safe-browsing APIs, VirusTotal, WHOIS.
   (Would require the INTERNET permission — forbidden.)
 - Expanding shortened links (requires network).
